@@ -1,0 +1,12 @@
+[project]
+name = "goid"
+version = "0.1.0"
+description = "AICUP 2026 Go player identification"
+requires-python = ">=3.10"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]

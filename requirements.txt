@@ -1,0 +1,8 @@
+# Python 3.12; PyTorch CUDA 12.8 wheels: --extra-index-url https://download.pytorch.org/whl/cu128
+numpy==2.5.5
+scipy==1.18.1
+scikit-learn==1.9.1
+pandas==3.1.1
+numba==0.68.1
+lightgbm==4.7.0
+torch==2.11.0
