@@ -21,6 +21,8 @@ python3 -m venv .venv
 ```
 
 ## 3. 資料
+競賽資料（官方訓練集與測試集）與外部資料（OGS 對局庫）皆不包含於本儲存庫及權重包中，請依下表自官方來源取得並放在對應位置（`data/` 已列於 `.gitignore`）。KataGo 程式與網路亦不隨附，由 `tools/katago/setup.sh` 自官方發布頁下載。
+
 | 資料 | 取得方式 | 位置 |
 |---|---|---|
 | 官方測試資料 | 競賽提供之 `aicup2026_player_identification_v2_tests_20261108_fix_readme.zip`，放在儲存庫根目錄 | 解壓至 `data/raw/tests_v2/` |
@@ -28,12 +30,26 @@ python3 -m venv .venv
 | OGS 對局庫（外部資料） | 自動下載（https://archive.org/details/ogs2021 ，約 6.6 GB；資料頁 https://za3k.com/ogs ） | `data/ext/ogs/` |
 
 ## 4. 模型權重
-| 檔案 | 內容 | 下載連結 |
-|---|---|---|
-| `TEAM_12379_weights.zip`（約 5.0 GB）| 推論所需之全部權重：`runs/`（34 個嵌入模型）、`rerankers/`（第二階段重排器）、`data/proc/`（詞彙表與棋形查表）、`data/featcache/`（KataGo 特徵）及最終上傳檔 | （請填入雲端連結）|
-| `TEAM_12379_training_checkpoints.zip`（約 4.2 GB，選用）| 10 個接續訓練用之 `runs/<name>/resume.pt`（含優化器狀態），可只重新訓練部分 warm restart 階段 | （請填入雲端連結）|
+權重放在本儲存庫之 GitHub Release：https://github.com/Patrick0105/2026_AICUP_GO_PLAYER/releases/tag/v1.0 。GitHub 單一檔案上限為 2 GB，因此各壓縮檔分割為數個檔案（`.001`、`.002`…），下載後先依序合併再解壓。
 
-下載後於儲存庫根目錄解壓即可（目錄結構與程式預期相同）。各檔案之 SHA-256 列於壓縮檔內之 `SHA256SUMS.weights` 與 `SHA256SUMS.checkpoints`，可用 `sha256sum -c SHA256SUMS.weights`（或 `SHA256SUMS.checkpoints`）檢查。完整重新訓練（`bash scripts/reproduce.sh`）不需要上述檔案。
+| 檔案 | 內容 | 分割檔 |
+|---|---|---|
+| `TEAM_12379_weights.zip`（約 5.0 GB）| 推論所需之全部權重：`runs/`（34 個嵌入模型）、`rerankers/`（第二階段重排器），以及嵌入模型對應之 token 詞彙表與棋形查表（`data/proc/`，由訓練資料建立，不含棋譜）| `.001`–`.003` |
+| `TEAM_12379_training_checkpoints.zip`（約 4.2 GB，選用）| 10 個接續訓練用之 `runs/<name>/resume.pt`（含優化器狀態），可只重新訓練部分 warm restart 階段 | `.001`–`.002` |
+
+於儲存庫根目錄執行（解壓後之目錄結構與程式預期相同）：
+```bash
+BASE=https://github.com/Patrick0105/2026_AICUP_GO_PLAYER/releases/download/v1.0
+for i in 001 002 003; do curl -fL -O "$BASE/TEAM_12379_weights.zip.$i"; done
+cat TEAM_12379_weights.zip.001 TEAM_12379_weights.zip.002 TEAM_12379_weights.zip.003 > TEAM_12379_weights.zip
+unzip TEAM_12379_weights.zip            # 解壓出 runs/、rerankers/、data/proc/
+sha256sum -c SHA256SUMS.weights         # 逐檔檢查
+```
+- 權重包僅含模型檔案，不含任何競賽資料或外部資料；KataGo 特徵於 `scripts/reproduce.sh` 第 7 步以官方 KataGo 重新計算。
+- 選用之訓練檢查點作法相同（`TEAM_12379_training_checkpoints.zip.001`、`.002`；解壓後以 `sha256sum -c SHA256SUMS.checkpoints` 檢查）。
+- Windows 可用 `copy /b TEAM_12379_weights.zip.001+TEAM_12379_weights.zip.002+TEAM_12379_weights.zip.003 TEAM_12379_weights.zip` 合併，或以 7-Zip 直接開啟 `.001` 檔解壓。
+- 各分割檔與合併後壓縮檔之 SHA-256 列於 Release 中之 `SHA256SUMS.txt`。
+- 完整重新訓練（`bash scripts/reproduce.sh`）不需要上述檔案。
 
 ## 5. 執行方式
 ```bash
@@ -42,9 +58,10 @@ bash scripts/reproduce.sh --skip-train  # 使用提供之權重，只執行推�
 ```
 - 輸出：`outputs/submission_player.csv`（1,600 列，`question_id, top_1 … top_5`）。
 - 環境變數：`GPU`（預設 `cuda:0`）、`TESTZIP`（測試資料壓縮檔名稱）。
-- 使用提供之權重與重排器執行推論，輸出檔與最終上傳檔逐位元相同。推論時須為每個成分計算候選池特徵（含測試時訓練），單張 GPU 約需數十小時；特徵會快取於 `data/featcache/`。
+- 最終上傳檔之 SHA-256 為 `28fbcd50f7963ed226a1ef8bed0561a318ba4d23ac07896ad1b783ab70242832`，可用 `sha256sum outputs/submission_player.csv` 比對。本隊於相同環境以提供之權重與重排器執行推論，輸出與最終上傳檔逐位元相同；於不同 GPU 上重新計算特徵（含測試時訓練與 KataGo 特徵）時，浮點運算之差異可能使少數題目之排序略有不同。
+- 推論時須為每個成分計算候選池特徵（含測試時訓練），單張 GPU 約需數十小時；特徵會快取於 `data/featcache/`。
 - 重排器訓練請維持 `OMP_NUM_THREADS=12`（執行緒數會影響浮點運算之末位）。
-- 完整重新訓練時，GPU 浮點運算之非決定性會使新訓練之權重與提供之權重略有差異，分數會在小範圍內波動；如需與最終上傳檔逐位元一致，請使用提供之權重（`--skip-train`）。
+- 完整重新訓練時，GPU 浮點運算之非決定性會使新訓練之權重與提供之權重略有差異，分數會在小範圍內波動；如需最接近最終上傳檔之結果，請使用提供之權重（`--skip-train`）。
 
 ## 6. 程式結構與模組輸入／輸出
 | 模組 | 功能 | 輸入 | 輸出 |

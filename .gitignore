@@ -7,3 +7,5 @@ rerankers/
 outputs/
 .cache/
 *.zip
+*.zip.0*
+SHA256SUMS.*
